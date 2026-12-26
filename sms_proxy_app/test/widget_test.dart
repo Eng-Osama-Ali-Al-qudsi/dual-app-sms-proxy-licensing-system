@@ -1,30 +1,49 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:sms_proxy_app/main.dart';
+import 'package:sms_proxy_app/src/app/app.dart';
+import 'package:sms_proxy_app/src/core/constants/app_constants.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'Foundation app starts in Arabic RTL, navigates to settings, and switches to English LTR',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const ProviderScope(child: SmsProxyApp()));
+      await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      // Default locale is Arabic RTL.
+      expect(find.text('لوحة الأساس المعماري'), findsOneWidget);
+      expect(find.text(AppConstants.androidApplicationId), findsOneWidget);
+      expect(find.text('RTL'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      final arabicDirection = Directionality.of(
+        tester.element(find.text('لوحة الأساس المعماري')),
+      );
+      expect(arabicDirection, TextDirection.rtl);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+      // Navigate to Settings via GoRouter.
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('الإعدادات'), findsOneWidget);
+
+      // Switch language to English and theme to Dark.
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+
+      final englishDirection = Directionality.of(
+        tester.element(find.text('Settings')),
+      );
+      expect(englishDirection, TextDirection.ltr);
+
+      // Navigate back and confirm English LTR state persists.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Foundation Overview'), findsOneWidget);
+      expect(find.text('LTR'), findsOneWidget);
+    },
+  );
 }

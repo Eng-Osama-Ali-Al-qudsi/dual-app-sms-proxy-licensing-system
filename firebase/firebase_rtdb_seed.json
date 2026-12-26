@@ -1,0 +1,18 @@
+{
+  "administrators": {
+    "REPLACE_WITH_REAL_ADMIN_UID": {
+      "active": true,
+      "role": "admin",
+      "display_name": "Primary System Administrator",
+      "created_at": 0
+    }
+  },
+  "users": {},
+  "gateways": {},
+  "gateway_phone_index": {},
+  "device_requests": {},
+  "devices": {},
+  "licenses": {},
+  "sms_queue": {},
+  "audit_logs": {}
+}

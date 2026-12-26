@@ -1,0 +1,192 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "administrators": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('administrators').child(auth.uid).child('active').val() == true)",
+        ".write": false,
+        ".validate": "newData.hasChildren(['active', 'role', 'created_at']) && newData.child('active').isBoolean() && newData.child('role').val() == 'admin' && newData.child('created_at').isNumber()",
+        "active": { ".validate": "newData.isBoolean()" },
+        "role": { ".validate": "newData.val() == 'admin'" },
+        "display_name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" },
+        "created_at": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "users": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || root.child('administrators').child(auth.uid).child('active').val() == true)",
+        ".write": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || (auth.uid == $uid && newData.exists() && (!data.exists() ? (newData.child('role').val() == 'user' && newData.child('status').val() == 'active' && newData.child('created_at').val() == now) : (newData.child('role').val() == data.child('role').val() && newData.child('status').val() == data.child('status').val() && newData.child('created_at').val() == data.child('created_at').val()))))",
+        ".validate": "newData.hasChildren(['uid', 'role', 'status', 'created_at', 'updated_at']) && newData.child('uid').val() == $uid && newData.child('updated_at').val() == now",
+        "uid": { ".validate": "newData.isString() && newData.val() == $uid" },
+        "display_name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100" },
+        "locale": { ".validate": "newData.val() == 'ar' || newData.val() == 'en'" },
+        "role": { ".validate": "newData.val() == 'user' || newData.val() == 'gateway_operator'" },
+        "status": { ".validate": "newData.val() == 'active' || newData.val() == 'suspended'" },
+        "created_at": { ".validate": "newData.isNumber()" },
+        "updated_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "gateways": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".indexOn": ["owner_uid", "status", "phone_e164"],
+      "$gatewayId": {
+        ".read": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || data.child('owner_uid').val() == auth.uid)",
+        ".write": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || (data.exists() && newData.exists() && data.child('owner_uid').val() == auth.uid && newData.child('owner_uid').val() == data.child('owner_uid').val() && newData.child('phone_e164').val() == data.child('phone_e164').val() && newData.child('status').val() == data.child('status').val() && newData.child('created_at').val() == data.child('created_at').val() && newData.child('max_sms_per_minute').val() == data.child('max_sms_per_minute').val()))",
+        ".validate": "newData.hasChildren(['gateway_id', 'owner_uid', 'phone_e164', 'status', 'max_sms_per_minute', 'created_at', 'updated_at']) && newData.child('gateway_id').val() == $gatewayId && newData.child('updated_at').val() == now",
+        "gateway_id": { ".validate": "newData.isString() && newData.val() == $gatewayId" },
+        "owner_uid": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+        "phone_e164": { ".validate": "newData.isString() && newData.val().matches(/^\\+[1-9][0-9]{6,14}$/)" },
+        "status": { ".validate": "newData.val() == 'active' || newData.val() == 'inactive' || newData.val() == 'suspended'" },
+        "online": { ".validate": "newData.isBoolean()" },
+        "last_heartbeat_at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+        "max_sms_per_minute": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60" },
+        "created_at": { ".validate": "newData.isNumber()" },
+        "updated_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "gateway_phone_index": {
+      ".read": false,
+      ".write": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      "$phoneKey": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+        ".validate": "newData.hasChildren(['gateway_id', 'active', 'updated_at']) && $phoneKey.matches(/^\\+[1-9][0-9]{6,14}$/)",
+        "gateway_id": { ".validate": "newData.isString() && root.child('gateways').child(newData.val()).exists()" },
+        "active": { ".validate": "newData.isBoolean()" },
+        "updated_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "device_requests": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".indexOn": ["user_id", "gateway_id", "status", "requested_at"],
+      "$requestId": {
+        ".read": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || data.child('user_id').val() == auth.uid)",
+        ".write": "auth != null && ((root.child('administrators').child(auth.uid).child('active').val() == true && (!newData.exists() || (data.exists() && data.child('status').val() == 'pending' && (newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected') && newData.child('reviewed_by').val() == auth.uid && newData.child('reviewed_at').val() == now && newData.child('user_id').val() == data.child('user_id').val() && newData.child('device_id').val() == data.child('device_id').val() && newData.child('gateway_id').val() == data.child('gateway_id').val() && newData.child('requested_at').val() == data.child('requested_at').val()))) || (!data.exists() && newData.exists() && newData.child('request_id').val() == $requestId && newData.child('user_id').val() == auth.uid && newData.child('status').val() == 'pending' && newData.child('requested_at').val() == now && !newData.child('reviewed_by').exists() && !newData.child('reviewed_at').exists()))",
+        ".validate": "newData.hasChildren(['request_id', 'user_id', 'device_id', 'gateway_id', 'product_id', 'status', 'requested_at'])",
+        "request_id": { ".validate": "newData.isString() && newData.val() == $requestId && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "user_id": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "device_id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "gateway_id": { ".validate": "newData.isString() && root.child('gateways').child(newData.val()).child('status').val() == 'active'" },
+        "product_id": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 64" },
+        "contact_phone": { ".validate": "newData.isString() && newData.val().matches(/^\\+[1-9][0-9]{6,14}$/)" },
+        "activation_channel": { ".validate": "newData.val() == 'manual' || newData.val() == 'phone' || newData.val() == 'whatsapp'" },
+        "device_label": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+        "status": { ".validate": "newData.val() == 'pending' || newData.val() == 'approved' || newData.val() == 'rejected'" },
+        "requested_at": { ".validate": "newData.isNumber()" },
+        "reviewed_by": { ".validate": "newData.isString() && root.child('administrators').child(newData.val()).child('active').val() == true" },
+        "reviewed_at": { ".validate": "newData.isNumber()" },
+        "rejection_reason": { ".validate": "newData.isString() && newData.val().length <= 240" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "devices": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".indexOn": ["owner_uid", "gateway_id", "approval_status", "license_id"],
+      "$deviceId": {
+        ".read": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || data.child('owner_uid').val() == auth.uid)",
+        ".write": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || (data.exists() && newData.exists() && data.child('owner_uid').val() == auth.uid && data.child('approval_status').val() == 'approved' && newData.child('owner_uid').val() == data.child('owner_uid').val() && newData.child('device_id').val() == data.child('device_id').val() && newData.child('gateway_id').val() == data.child('gateway_id').val() && newData.child('license_id').val() == data.child('license_id').val() && newData.child('approval_status').val() == data.child('approval_status').val() && newData.child('approved_by').val() == data.child('approved_by').val() && newData.child('approved_at').val() == data.child('approved_at').val() && newData.child('created_at').val() == data.child('created_at').val() && newData.child('last_seen_at').val() == now))",
+        ".validate": "newData.hasChildren(['device_id', 'owner_uid', 'gateway_id', 'approval_status', 'created_at', 'updated_at']) && newData.child('device_id').val() == $deviceId && newData.child('updated_at').val() == now",
+        "device_id": { ".validate": "newData.isString() && newData.val() == $deviceId && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "owner_uid": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "gateway_id": { ".validate": "newData.isString() && root.child('gateways').child(newData.val()).exists()" },
+        "license_id": { ".validate": "newData.isString() && root.child('licenses').child(newData.val()).exists()" },
+        "device_label": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+        "approval_status": { ".validate": "newData.val() == 'approved' || newData.val() == 'rejected' || newData.val() == 'revoked'" },
+        "approved_by": { ".validate": "newData.isString() && root.child('administrators').child(newData.val()).child('active').val() == true" },
+        "approved_at": { ".validate": "newData.isNumber()" },
+        "last_seen_at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+        "created_at": { ".validate": "newData.isNumber()" },
+        "updated_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "licenses": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".indexOn": ["user_id", "device_id", "product_id", "status", "expires_at"],
+      "$licenseId": {
+        ".read": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || data.child('user_id').val() == auth.uid)",
+        ".write": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+        ".validate": "newData.hasChildren(['license_id', 'user_id', 'device_id', 'product_id', 'status', 'activated_at', 'expires_at', 'revision', 'updated_at']) && newData.child('license_id').val() == $licenseId && newData.child('expires_at').val() > newData.child('activated_at').val() && ((!data.exists() && newData.child('revision').val() == 1) || (data.exists() && newData.child('revision').val() == data.child('revision').val() + 1)) && newData.child('updated_at').val() == now",
+        "license_id": { ".validate": "newData.isString() && newData.val() == $licenseId && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "user_id": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "device_id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "product_id": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 64" },
+        "status": { ".validate": "newData.val() == 'trial' || newData.val() == 'active' || newData.val() == 'expired' || newData.val() == 'suspended' || newData.val() == 'revoked'" },
+        "activated_at": { ".validate": "newData.isNumber()" },
+        "expires_at": { ".validate": "newData.isNumber()" },
+        "revision": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+        "updated_by": { ".validate": "newData.isString() && root.child('administrators').child(newData.val()).child('active').val() == true" },
+        "updated_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "sms_queue": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".indexOn": ["status", "gateway_id", "user_id", "created_at"],
+      "$requestId": {
+        ".read": "auth != null && (root.child('administrators').child(auth.uid).child('active').val() == true || data.child('user_id').val() == auth.uid || root.child('gateways').child(data.child('gateway_id').val()).child('owner_uid').val() == auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('request_id').val() == $requestId && newData.child('user_id').val() == auth.uid && newData.child('status').val() == 'queued' && newData.child('processing_attempts').val() == 0 && newData.child('created_at').val() == now && newData.child('updated_at').val() == now && !newData.child('claim_token').exists() && !newData.child('claimed_at').exists() && !newData.child('dispatch_started_at').exists() && !newData.child('sent_intent_result').exists() && !newData.child('sent_result_code').exists() && !newData.child('sent_at').exists() && !newData.child('failure_reason').exists() && root.child('gateways').child(newData.child('gateway_id').val()).child('status').val() == 'active' && root.child('devices').child(newData.child('device_id').val()).child('owner_uid').val() == auth.uid && root.child('devices').child(newData.child('device_id').val()).child('approval_status').val() == 'approved' && root.child('devices').child(newData.child('device_id').val()).child('gateway_id').val() == newData.child('gateway_id').val() && root.child('licenses').child(newData.child('license_id').val()).child('user_id').val() == auth.uid && root.child('licenses').child(newData.child('license_id').val()).child('device_id').val() == newData.child('device_id').val() && (root.child('licenses').child(newData.child('license_id').val()).child('status').val() == 'trial' || root.child('licenses').child(newData.child('license_id').val()).child('status').val() == 'active') && root.child('licenses').child(newData.child('license_id').val()).child('expires_at').val() > now) || (data.exists() && !newData.exists() && root.child('administrators').child(auth.uid).child('active').val() == true) || (data.exists() && newData.exists() && (root.child('administrators').child(auth.uid).child('active').val() == true || root.child('gateways').child(data.child('gateway_id').val()).child('owner_uid').val() == auth.uid) && newData.child('request_id').val() == data.child('request_id').val() && newData.child('user_id').val() == data.child('user_id').val() && newData.child('gateway_id').val() == data.child('gateway_id').val() && newData.child('device_id').val() == data.child('device_id').val() && newData.child('license_id').val() == data.child('license_id').val() && newData.child('destination_phone').val() == data.child('destination_phone').val() && newData.child('message_body').val() == data.child('message_body').val() && newData.child('created_at').val() == data.child('created_at').val() && newData.child('updated_at').val() == now && ((data.child('status').val() == 'queued' && newData.child('status').val() == 'processing' && newData.child('claim_token').isString() && newData.child('claim_token').val().length >= 8 && newData.child('claimed_at').val() == now && newData.child('processing_attempts').val() == data.child('processing_attempts').val() + 1 && !newData.child('dispatch_started_at').exists() && !newData.child('sent_intent_result').exists() && !newData.child('sent_result_code').exists() && !newData.child('sent_at').exists()) || (data.child('status').val() == 'retry_pending' && data.child('processing_attempts').val() < 5 && (!data.child('dispatch_started_at').exists() || data.child('sent_intent_result').val() == 'failed') && newData.child('status').val() == 'processing' && newData.child('claim_token').isString() && newData.child('claim_token').val().length >= 8 && newData.child('claimed_at').val() == now && newData.child('processing_attempts').val() == data.child('processing_attempts').val() + 1 && !newData.child('dispatch_started_at').exists() && !newData.child('sent_intent_result').exists() && !newData.child('sent_result_code').exists() && !newData.child('sent_at').exists()) || (data.child('status').val() == 'processing' && newData.child('status').val() == 'processing' && newData.child('claim_token').val() == data.child('claim_token').val() && newData.child('processing_attempts').val() == data.child('processing_attempts').val() && !data.child('dispatch_started_at').exists() && newData.child('dispatch_started_at').val() == now && !newData.child('sent_intent_result').exists() && !newData.child('sent_result_code').exists() && !newData.child('sent_at').exists()) || (data.child('status').val() == 'processing' && newData.child('status').val() == 'sent' && data.child('dispatch_started_at').exists() && newData.child('dispatch_started_at').val() == data.child('dispatch_started_at').val() && newData.child('claim_token').val() == data.child('claim_token').val() && newData.child('processing_attempts').val() == data.child('processing_attempts').val() && newData.child('sent_intent_result').val() == 'ok' && newData.child('sent_at').val() == now) || (data.child('status').val() == 'processing' && newData.child('status').val() == 'failed' && newData.child('processing_attempts').val() == data.child('processing_attempts').val() && !newData.child('sent_at').exists() && newData.child('failure_reason').isString() && newData.child('failure_reason').val().length >= 1 && ((!data.child('dispatch_started_at').exists() && !newData.child('dispatch_started_at').exists()) || (data.child('dispatch_started_at').exists() && newData.child('dispatch_started_at').val() == data.child('dispatch_started_at').val())) && (newData.child('claim_token').val() == data.child('claim_token').val() || ((now - data.child('claimed_at').val()) > 120000 && data.child('dispatch_started_at').exists() && newData.child('failure_reason').val() == 'dispatch_ambiguous_no_auto_retry'))) || (data.child('status').val() == 'processing' && newData.child('status').val() == 'retry_pending' && data.child('processing_attempts').val() < 5 && newData.child('processing_attempts').val() == data.child('processing_attempts').val() && !newData.child('sent_at').exists() && newData.child('failure_reason').isString() && newData.child('failure_reason').val().length >= 1 && ((!data.child('dispatch_started_at').exists() && !newData.child('dispatch_started_at').exists() && (newData.child('claim_token').val() == data.child('claim_token').val() || (now - data.child('claimed_at').val()) > 120000)) || (data.child('dispatch_started_at').exists() && newData.child('dispatch_started_at').val() == data.child('dispatch_started_at').val() && newData.child('claim_token').val() == data.child('claim_token').val() && newData.child('sent_intent_result').val() == 'failed' && newData.child('sent_result_code').isNumber()))))))",
+        ".validate": "newData.hasChildren(['request_id', 'user_id', 'gateway_id', 'device_id', 'license_id', 'destination_phone', 'message_body', 'status', 'processing_attempts', 'created_at', 'updated_at'])",
+        "request_id": { ".validate": "newData.isString() && newData.val() == $requestId && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "user_id": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "gateway_id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "device_id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "license_id": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "destination_phone": { ".validate": "newData.isString() && newData.val().matches(/^\\+[1-9][0-9]{6,14}$/)" },
+        "message_body": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000" },
+        "status": { ".validate": "newData.val() == 'queued' || newData.val() == 'processing' || newData.val() == 'sent' || newData.val() == 'failed' || newData.val() == 'retry_pending'" },
+        "claim_token": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 128" },
+        "claimed_at": { ".validate": "newData.isNumber()" },
+        "dispatch_started_at": { ".validate": "newData.isNumber()" },
+        "sent_intent_result": { ".validate": "newData.val() == 'ok' || newData.val() == 'failed'" },
+        "sent_result_code": { ".validate": "newData.isNumber()" },
+        "processing_attempts": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5" },
+        "created_at": { ".validate": "newData.isNumber()" },
+        "updated_at": { ".validate": "newData.isNumber()" },
+        "sent_at": { ".validate": "newData.isNumber()" },
+        "failure_reason": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 240" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "audit_logs": {
+      ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+      ".write": false,
+      ".indexOn": ["actor_uid", "event_type", "created_at"],
+      "$logId": {
+        ".read": "auth != null && root.child('administrators').child(auth.uid).child('active').val() == true",
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('actor_uid').val() == auth.uid && newData.child('created_at').val() == now",
+        ".validate": "newData.hasChildren(['log_id', 'actor_uid', 'event_type', 'target_type', 'target_id', 'outcome', 'created_at']) && newData.child('log_id').val() == $logId",
+        "log_id": { ".validate": "newData.isString() && newData.val() == $logId && newData.val().matches(/^[A-Za-z0-9_-]{8,128}$/)" },
+        "actor_uid": { ".validate": "newData.isString() && newData.val() == auth.uid" },
+        "event_type": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 64" },
+        "target_type": { ".validate": "newData.val() == 'user' || newData.val() == 'gateway' || newData.val() == 'device_request' || newData.val() == 'device' || newData.val() == 'license' || newData.val() == 'sms_queue' || newData.val() == 'system'" },
+        "target_id": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },
+        "outcome": { ".validate": "newData.val() == 'success' || newData.val() == 'denied' || newData.val() == 'failed'" },
+        "error_code": { ".validate": "newData.isString() && newData.val().length <= 64" },
+        "created_at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

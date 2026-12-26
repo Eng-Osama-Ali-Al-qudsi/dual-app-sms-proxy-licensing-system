@@ -1,4 +1,4 @@
-﻿# Operating System
+# Operating System
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -31,13 +31,17 @@ local.properties
 *.hprof
 captures/
 
-# Firebase secrets
+# Firebase secrets & local project config
 .env
 .env.*
 !.env.example
 **/serviceAccount*.json
 **/service-account*.json
 **/firebase-adminsdk*.json
+**/.firebaserc
+firebase/node_modules/
+**/google-services.json
+**/firebase_options.dart
 **/*.jks
 **/*.keystore
 **/key.properties
