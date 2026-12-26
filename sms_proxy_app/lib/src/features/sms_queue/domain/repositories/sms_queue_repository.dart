@@ -1,8 +1,8 @@
 import '../../../../core/errors/result.dart';
 import '../entities/sms_queue_item.dart';
 
-/// Pure domain contract mirroring RTDB queue operations (real Firebase adapter
-/// remains BLOCKED until Stage 4 live setup completes).
+/// Pure domain contract mirroring RTDB queue operations backed by
+/// `FirebaseSmsQueueRepository` (`runTransaction`).
 abstract interface class SmsQueueRepository {
   /// Atomically claims a `queued` or eligible `retry_pending` item using
   /// Firebase `runTransaction` in the live backend.

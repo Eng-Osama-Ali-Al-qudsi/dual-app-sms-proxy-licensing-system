@@ -2,9 +2,46 @@
 
 **Date (UTC):** 2026-12-26  
 **Stage:** 4 — Firebase Configuration & Security  
-**Status:** `BLOCKED` *(Local artifacts and static checks completed; live Firebase project, CLI/emulator execution, Admin UID seeding, and Rules deployment require user action)*  
+**Status:** `READY_FOR_REVIEW` *(updated after user completed live Firebase Console / `flutterfire configure` steps and Flutter Firebase SDK initialization was verified)*  
 **Preserved Android Identity:** `com.oqdigital.sms_proxy_app` (unchanged)  
-**Git Commit:** Not executed (awaiting user permission)
+**Git Commit:** Not executed by assistant (awaiting user permission)
+
+---
+
+## 0. Closure Addendum — Live Config & Flutter SDK Integration (2026-12-26)
+
+### Config Verification & Git Exclusion (No Secrets Printed)
+| File | Exists? | Git Exclusion | Verified Non-Secret Metadata |
+|---|---|---|---|
+| `sms_proxy_app/android/app/google-services.json` | **YES** | **IGNORED** (`.gitignore:43`) | `project_id`: `sms-proxy-week8-ecd23`, `package_name`: `com.oqdigital.sms_proxy_app`, `firebase_url`: `https://sms-proxy-week8-ecd23-default-rtdb.europe-west1.firebasedatabase.app` |
+| `sms_proxy_app/lib/firebase_options.dart` | **YES** | **IGNORED** (`.gitignore:44`) | `projectId`: `sms-proxy-week8-ecd23`, `databaseURL`: `https://sms-proxy-week8-ecd23-default-rtdb.europe-west1.firebasedatabase.app` |
+| `sms_proxy_app/firebase.json` | **YES** | **TRACKED** (standard FlutterFire mapping) | Maps `projectId`/`appId` to local output paths (no passwords/private keys) |
+
+### Flutter Packages Added (`sms_proxy_app/pubspec.yaml`)
+- `firebase_core: ^5.3.0` (resolved `5.3.0`)
+- `firebase_auth: ^7.2.0` (resolved `7.2.0`)
+- `firebase_database: ^13.2.0` (resolved `13.2.0`)
+- Android Gradle plugin `com.google.gms.google-services` (`4.4.4`) verified in `settings.gradle.kts` & `app/build.gradle.kts` (added by `flutterfire configure`).
+
+### Initialization Files Created / Updated
+- Created `sms_proxy_app/lib/src/core/config/firebase_bootstrap.dart` (`validateDatabaseUrl` + `initializeFirebase` passing explicit `europe-west1` `databaseURL` to `FirebaseDatabase.instanceFor`).
+- Created `sms_proxy_app/lib/src/core/di/firebase_providers.dart` (`firebaseHandlesProvider`, `firebaseAppProvider`, `firebaseAuthProvider`, `firebaseDatabaseProvider`).
+- Updated `sms_proxy_app/lib/main.dart` (calls `initializeFirebase()` and overrides `firebaseHandlesProvider` in `ProviderScope`).
+- Created `sms_proxy_app/test/unit/firebase_bootstrap_test.dart` (3 URL validation tests).
+
+### Verification Commands (Actual Results)
+| Command | Exit Code | Result |
+|---|---|---|
+| `npm run test:rules` (RTDB Emulator, `demo-sms-proxy`) | `0` | **PASS** (`9/9` test groups passed) |
+| `flutter pub get` | `0` | **PASS** (`Changed 15 dependencies`) |
+| `dart format --output=none --set-exit-if-changed` (4 changed Dart files) | `0` | **PASS** (`4 files, 0 changed`) |
+| `flutter analyze` | `1` | **0 errors, 0 warnings, 18 `info`** (`package:flutter/material.dart` deprecated in Flutter `3.47.x` — zero new issues) |
+| `flutter test` | `0` | **PASS** (`34 / 34 All tests passed!`) |
+| `flutter build apk --debug` (`compileSdk = 37`, Gradle `9.5.0`, AGP `9.1.1`, `google-services 4.4.4`) | `0` | **PASS** (`app-debug.apk` in `152.2s`; same non-fatal AGP/Kotlin/`JAVA_TOOL_OPTIONS` warnings) |
+
+### Not Verified Yet (Deferred to Authorized Next Stage)
+- Live runtime Auth sign-in and live RTDB read/write against `sms-proxy-week8-ecd23` (user confirmed Console setup, Auth, seed, and rules deploy; app-level auth/queue adapters are not started yet).
+- Real SMS sending (explicitly NOT executed).
 
 ---
 

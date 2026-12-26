@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,12 +6,15 @@ import '../../../../core/platform/sms_platform_contract.dart';
 import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/app_state_views.dart';
 import '../providers/sms_delivery_providers.dart';
+import '../widgets/debug_single_sms_test_card.dart';
+import '../widgets/firebase_live_diagnostics_card.dart';
 
-/// Local Stage 5 diagnostics screen for permissions, SIM, network, `specialUse`
-/// foreground service control, and crash-safe dispatch ledger reconciliation.
+/// Stage 5 diagnostics screen for permissions, SIM, network, `specialUse`
+/// foreground service control, live Firebase connectivity (Stage 4 approved),
+/// and crash-safe dispatch ledger reconciliation.
 ///
-/// Live Firebase queue connection and real SMS sending remain BLOCKED until
-/// Stage 4 completes and the user designates an approved test destination number.
+/// Real SIM SMS sending remains paused until the user designates an approved
+/// test destination number and confirms sending explicitly.
 class SmsDiagnosticsScreen extends ConsumerWidget {
   const SmsDiagnosticsScreen({super.key});
 
@@ -68,6 +72,15 @@ class SmsDiagnosticsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              if (kDebugMode) ...[
+                const FirebaseLiveDiagnosticsCard(),
+                const SizedBox(height: 12),
+                DebugSingleSmsTestCard(
+                  sendSmsGranted: data.permissions.sendSmsGranted,
+                  simState: data.simState,
+                ),
+                const SizedBox(height: 12),
+              ],
               _StatusCard(
                 title: l10n.permissionsSectionTitle,
                 children: [

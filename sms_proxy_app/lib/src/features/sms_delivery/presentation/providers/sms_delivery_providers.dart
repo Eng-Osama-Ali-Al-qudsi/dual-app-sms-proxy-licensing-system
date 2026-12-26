@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/core_providers.dart';
+import '../../../../core/di/firebase_providers.dart';
 import '../../../../core/platform/method_channel_sms_client.dart';
 import '../../../../core/platform/sms_platform_contract.dart';
 import '../../../sms_queue/data/repositories/platform_dispatch_ledger_repository.dart';
 import '../../../sms_queue/domain/repositories/local_dispatch_ledger_repository.dart';
+import '../../data/repositories/live_firebase_diagnostics_repository.dart';
 import '../../data/repositories/native_sms_delivery_repository.dart';
+import '../../domain/repositories/firebase_diagnostics_repository.dart';
 import '../../domain/repositories/sms_delivery_repository.dart';
 import '../../domain/services/sms_rate_limiter.dart';
 
@@ -122,4 +125,110 @@ final class SmsDiagnosticsController
 final smsDiagnosticsControllerProvider =
     AsyncNotifierProvider<SmsDiagnosticsController, SmsDiagnosticsState>(
       SmsDiagnosticsController.new,
+    );
+
+/// Debug-only, read-only Firebase connectivity diagnostics repository provider.
+final firebaseDiagnosticsRepositoryProvider =
+    Provider<FirebaseDiagnosticsRepository>((ref) {
+      return LiveFirebaseDiagnosticsRepository(
+        auth: ref.watch(firebaseAuthProvider),
+        database: ref.watch(firebaseDatabaseProvider),
+      );
+    });
+
+/// Live stream of Firebase RTDB `.info/connected`.
+final firebaseConnectedProvider = StreamProvider<bool>((ref) {
+  return ref.watch(firebaseDiagnosticsRepositoryProvider).watchConnected();
+});
+
+/// UI state for the debug-only Firebase live verification card.
+final class FirebaseDiagnosticsState {
+  const FirebaseDiagnosticsState({
+    this.isBusy = false,
+    this.uid,
+    this.adminCheck,
+    this.errorCode,
+  });
+
+  final bool isBusy;
+  final String? uid;
+  final AdminCheckResult? adminCheck;
+  final String? errorCode;
+}
+
+/// Controller executing read-only admin auth & `/administrators/{uid}` check.
+final class FirebaseDiagnosticsController
+    extends Notifier<FirebaseDiagnosticsState> {
+  @override
+  FirebaseDiagnosticsState build() {
+    final repo = ref.read(firebaseDiagnosticsRepositoryProvider);
+    return FirebaseDiagnosticsState(uid: repo.currentUid);
+  }
+
+  Future<void> signInAndVerifyAdmin({
+    required String email,
+    required String password,
+  }) async {
+    final repo = ref.read(firebaseDiagnosticsRepositoryProvider);
+    state = const FirebaseDiagnosticsState(isBusy: true);
+
+    final authRes = await repo.signInWithEmailPassword(
+      email: email,
+      password: password,
+    );
+    if (authRes.isFailure) {
+      state = FirebaseDiagnosticsState(errorCode: authRes.failureOrNull?.code);
+      return;
+    }
+
+    final uid = authRes.dataOrNull!;
+    final adminRes = await repo.readAdministratorRecord(uid);
+    if (adminRes.isFailure) {
+      state = FirebaseDiagnosticsState(
+        uid: uid,
+        errorCode: adminRes.failureOrNull?.code,
+      );
+      return;
+    }
+
+    state = FirebaseDiagnosticsState(uid: uid, adminCheck: adminRes.dataOrNull);
+  }
+
+  Future<void> recheckAdminRecord() async {
+    final uid = state.uid;
+    if (uid == null || uid.isEmpty) {
+      return;
+    }
+    final repo = ref.read(firebaseDiagnosticsRepositoryProvider);
+    state = FirebaseDiagnosticsState(isBusy: true, uid: uid);
+
+    final adminRes = await repo.readAdministratorRecord(uid);
+    if (adminRes.isFailure) {
+      state = FirebaseDiagnosticsState(
+        uid: uid,
+        errorCode: adminRes.failureOrNull?.code,
+      );
+      return;
+    }
+    state = FirebaseDiagnosticsState(uid: uid, adminCheck: adminRes.dataOrNull);
+  }
+
+  Future<void> signOut() async {
+    final repo = ref.read(firebaseDiagnosticsRepositoryProvider);
+    state = FirebaseDiagnosticsState(isBusy: true, uid: state.uid);
+    final res = await repo.signOut();
+    if (res.isFailure) {
+      state = FirebaseDiagnosticsState(
+        uid: state.uid,
+        errorCode: res.failureOrNull?.code,
+      );
+      return;
+    }
+    state = const FirebaseDiagnosticsState();
+  }
+}
+
+final firebaseDiagnosticsControllerProvider =
+    NotifierProvider<FirebaseDiagnosticsController, FirebaseDiagnosticsState>(
+      FirebaseDiagnosticsController.new,
     );

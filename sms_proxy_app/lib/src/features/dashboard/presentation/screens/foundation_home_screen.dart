@@ -11,11 +11,36 @@ import '../../domain/entities/architecture_module.dart';
 import '../providers/dashboard_providers.dart';
 
 /// Stage 2 architecture foundation overview screen.
-class FoundationHomeScreen extends ConsumerWidget {
+class FoundationHomeScreen extends ConsumerStatefulWidget {
   const FoundationHomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FoundationHomeScreen> createState() =>
+      _FoundationHomeScreenState();
+}
+
+class _FoundationHomeScreenState extends ConsumerState<FoundationHomeScreen> {
+  static const int _hiddenAdminTapThreshold = 7;
+  int _adminTapCount = 0;
+  DateTime? _lastAdminTap;
+
+  void _handleHiddenAdminTap() {
+    final now = DateTime.now();
+    if (_lastAdminTap == null ||
+        now.difference(_lastAdminTap!) > const Duration(seconds: 3)) {
+      _adminTapCount = 1;
+    } else {
+      _adminTapCount++;
+    }
+    _lastAdminTap = now;
+    if (_adminTapCount >= _hiddenAdminTapThreshold) {
+      _adminTapCount = 0;
+      context.pushNamed(AppRoutes.adminModeName);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colorScheme;
     final config = ref.watch(appConfigProvider);
@@ -51,11 +76,14 @@ class FoundationHomeScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StatusBadge(
-                          label: l10n.stageBadgeLabel,
-                          backgroundColor: colors.primaryContainer,
-                          foregroundColor: colors.onPrimaryContainer,
-                          icon: Icons.layers_outlined,
+                        GestureDetector(
+                          onTap: _handleHiddenAdminTap,
+                          child: StatusBadge(
+                            label: l10n.stageBadgeLabel,
+                            backgroundColor: colors.primaryContainer,
+                            foregroundColor: colors.onPrimaryContainer,
+                            icon: Icons.layers_outlined,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -80,11 +108,32 @@ class FoundationHomeScreen extends ConsumerWidget {
                               : l10n.directionLtr,
                         ),
                         const SizedBox(height: 12),
-                        FilledButton.tonalIcon(
-                          onPressed: () =>
-                              context.pushNamed(AppRoutes.smsDiagnosticsName),
-                          icon: const Icon(Icons.sms_outlined),
-                          label: Text(l10n.openSmsDiagnosticsLabel),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => context.pushNamed(
+                                AppRoutes.gatewayConsoleName,
+                              ),
+                              icon: const Icon(Icons.router_outlined),
+                              label: Text(l10n.openGatewayConsoleLabel),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: () => context.pushNamed(
+                                AppRoutes.deviceActivationName,
+                              ),
+                              icon: const Icon(Icons.phonelink_setup_outlined),
+                              label: Text(l10n.openDeviceActivationLabel),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: () => context.pushNamed(
+                                AppRoutes.smsDiagnosticsName,
+                              ),
+                              icon: const Icon(Icons.sms_outlined),
+                              label: Text(l10n.openSmsDiagnosticsLabel),
+                            ),
+                          ],
                         ),
                       ],
                     ),
